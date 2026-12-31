@@ -347,6 +347,10 @@ class ProxyClient:
         except ValueError:
             return response.text
         if isinstance(body, dict) and "detail" in body:
-            detail: str = body["detail"]
-            return detail
+            detail = body["detail"]
+            # A structured detail (e.g. the broker's 403 for a user outside the
+            # platform's access groups) is {"error": <code>, "message": <text>}.
+            if isinstance(detail, dict):
+                return str(detail.get("message") or detail.get("error") or detail)
+            return str(detail)
         return response.text

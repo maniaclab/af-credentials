@@ -39,7 +39,7 @@ def _redeem_response(
     *,
     status_code: int = 200,
     remaining_seconds: int = 3600,
-    detail: str | None = None,
+    detail: str | dict[str, str] | None = None,
     nickname: str | None = None,
     voms_attributes: list[str] | None = None,
 ) -> dict[str, object]:
@@ -557,6 +557,37 @@ class TestProxyRedeemError:
         with pytest.raises(ProxyRedeemError) as exc_info:
             await client.proxy_file("bearer")
         assert exc_info.value.status_code == 500
+
+    @pytest.mark.parametrize(
+        ("detail", "expected"),
+        [
+            pytest.param("plain message", "plain message", id="string"),
+            pytest.param(
+                {"error": "not_a_platform_member", "message": "Ask to join /af."},
+                "Ask to join /af.",
+                id="dict-with-message",
+            ),
+            pytest.param(
+                {"error": "not_a_platform_member"},
+                "not_a_platform_member",
+                id="dict-error-only",
+            ),
+            pytest.param(
+                {"reason": "other"},
+                str({"reason": "other"}),
+                id="dict-without-known-keys",
+            ),
+        ],
+    )
+    async def test_403_detail_shapes(
+        self, detail: str | dict[str, str], expected: str
+    ) -> None:
+        http_client = _client_for(status_code=403, response_kwargs={"detail": detail})
+        client = ProxyClient(BROKER_URL, http_client=http_client)
+
+        with pytest.raises(ProxyRedeemError) as exc_info:
+            await client.proxy_file("bearer")
+        assert exc_info.value.detail == expected
 
 
 class TestAccessTokenHappyPath:
